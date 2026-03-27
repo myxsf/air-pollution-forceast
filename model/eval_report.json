@@ -1,0 +1,35 @@
+{
+  "extract": {
+    "available": false,
+    "reason": "未找到 daily_metrics.csv（已跳过信息抽取有效率评估）",
+    "hint": "请确认你是否运行过 vis_csv.py 并生成 daily_metrics.csv"
+  },
+  "vis_mapping": {
+    "available": true,
+    "pred_csv": "/Users/xiangzai/Desktop/中科院/final/model/ensemble/test_predictions_ensemble.csv",
+    "true_col": "pm2.5_true",
+    "pred_col": "pm2.5_pred",
+    "n_rows_total": 21784,
+    "n_rows_valid": 21777,
+    "tau": 15.0,
+    "vis_mapping_accuracy@tau": 0.9441612710658034,
+    "abs_err_p90": 10.410930938720718,
+    "abs_err_p95": 15.84864494631348,
+    "regression_metrics": {
+      "MAE": 4.602125028018464,
+      "RMSE": 9.432174167766895,
+      "R2": 0.9190050873380178,
+      "Bias_mean_pred_minus_true": 0.16871082389016828,
+      "MAPE_%": 27.738557796352126
+    },
+    "high_pollution_metrics": {
+      "n_high": 285,
+      "MAE_high": 34.14609114937552,
+      "RMSE_high": 47.9939416852581,
+      "acc_high@tau": 0.3298245614035088,
+      "p90_abs_err_high": 69.56423280126951
+    },
+    "fig_scatter_path": "/Users/xiangzai/Desktop/中科院/final/model/eval_figs/scatter_true_pred_like_interface.png",
+    "fig_abs_err_hist_path": "/Users/xiangzai/Desktop/中科院/final/model/eval_figs/abs_error_hist.png"
+  }
+}

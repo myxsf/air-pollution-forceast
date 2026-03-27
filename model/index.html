@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>乌鲁木齐 PM2.5 可视化分析系统</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f5f7fb;
+      color: #222;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: #0b1220;
+      color: #fff;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    header h1 {
+      font-size: 18px;
+      margin: 0;
+    }
+    header .subtitle {
+      font-size: 12px;
+      opacity: 0.7;
+    }
+    .mode-switch {
+      display: inline-flex;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #111827;
+      border: 1px solid #4b5563;
+    }
+    .mode-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      border: none;
+      background: transparent;
+      color: #9ca3af;
+      cursor: pointer;
+      outline: none;
+    }
+    .mode-btn.active {
+      background: #e5e7eb;
+      color: #111827;
+    }
+
+    main {
+      padding: 16px 20px 14px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* 3 列 × 2 行网格，填满可视高度 */
+    .grid-dashboard {
+      display: grid;
+      grid-template-columns: 1.05fr 1.9fr 1.0fr;
+      grid-template-rows:
+        minmax(280px, 0.9fr)
+        minmax(360px, 1.1fr);
+      gap: 16px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .panel {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 12px 16px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #111827;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .panel-title span.tag {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #4f46e5;
+    }
+    .panel-subtitle {
+      font-size: 11px;
+      color: #6b7280;
+    }
+    .panel-body {
+      flex: 1;
+      min-height: 0;
+      margin-top: 4px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metrics-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .metric-card {
+      flex: 1;
+      background: #f9fafb;
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+    .metric-label {
+      font-size: 11px;
+      color: #6b7280;
+    }
+    .metric-value {
+      font-size: 15px;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .metric-caption {
+      font-size: 10px;
+      color: #9ca3af;
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+      align-items: center;
+    }
+    .controls-row label,
+    .ai-label {
+      font-size: 11px;
+      color: #6b7280;
+      margin-right: 4px;
+    }
+    .controls-row select,
+    .controls-row input[type="date"],
+    .ai-header-row select,
+    .ai-header-row input[type="date"] {
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      min-width: 120px;
+    }
+    .btn {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      background: #2563eb;
+      color: white;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn.secondary {
+      background: #e5e7eb;
+      color: #374151;
+    }
+
+    .chart,
+    .chart-full {
+      width: 100%;
+      height: 100%;
+    }
+
+    .ai-box {
+      flex: 1;
+      min-height: 0;
+      background: #f9fafb;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .ai-header-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 4px;
+      flex-wrap: wrap;
+    }
+
+    footer {
+      padding: 4px 20px 8px;
+      font-size: 11px;
+      color: #9ca3af;
+      display: flex;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 1100px) {
+      .grid-dashboard {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+        height: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>面向时空特征理解的空气质量预测与可视分析调优方法研究</h1>
+    <div class="subtitle">新疆大学软件学院软件工程2022级18班 蒙宇翔 数据集：2013–2019 · 多源观测 + 深度学习校准结果</div>
+  </div>
+
+  <div class="mode-switch">
+    <button id="mode-test" class="mode-btn active" data-mode="test">模型验证（Test）</button>
+    <button id="mode-full" class="mode-btn" data-mode="full">全量数据（Full）</button>
+  </div>
+</header>
+<main>
+  <div class="grid-dashboard">
+    <!-- (A1) 模型评估 -->
+    <section class="panel" id="panel-summary">
+      <div class="panel-header">
+        <div class="panel-title">
+          模型评估概览
+          <span class="tag" id="summary-mode-tag">Test</span>
+        </div>
+        <div class="panel-subtitle" id="summary-dates">
+          日期范围：-- 至 --
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="metrics-row">
+          <div class="metric-card">
+            <div class="metric-label">Overall RMSE</div>
+            <div class="metric-value" id="m-overall-rmse">--</div>
+            <div class="metric-caption">整体误差（μg/m³）</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">High RMSE (PM2.5 ≥ 150 μg/m³)</div>
+            <div class="metric-value" id="m-high-rmse">--</div>
+            <div class="metric-caption" id="m-high-caption">极端污染区间（μg/m³）</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">R² Overall</div>
+            <div class="metric-value" id="m-overall-r2">--</div>
+            <div class="metric-caption">拟合程度</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">样本数</div>
+            <div class="metric-value" id="m-n-samples">--</div>
+            <div class="metric-caption">有效样本行数</div>
+          </div>
+        </div>
+        <div style="margin-top:8px; flex:1; min-height:0;">
+          <div id="summary-chart" class="chart-full"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- (A2) 上层：OSM 散点图 -->
+    <section class="panel" id="panel-spatial-osm">
+      <div class="panel-header">
+        <div class="panel-title">
+          乌鲁木齐 PM2.5 空间分布
+          <span class="tag">城市尺度 · OSM</span>
+        </div>
+        <div class="panel-subtitle">
+          选择日期查看 65 个站点在乌鲁木齐市区内的空间分布
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="controls-row">
+          <div>
+            <label for="spatial-date">日期：</label>
+            <input type="date" id="spatial-date">
+          </div>
+          <button class="btn secondary" id="btn-load-osm">渲染地图</button>
+        </div>
+        <div style="flex:1; min-height:0;">
+          <div id="spatial-osm-chart" class="chart-full"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- (A3) 站点时序预测 -->
+    <section class="panel" id="panel-timeseries">
+      <div class="panel-header">
+        <div class="panel-title">
+          站点时序预测对比
+          <span class="tag">True vs Pred</span>
+        </div>
+        <div class="panel-subtitle">选择站点和时间范围，查看预测效果</div>
+      </div>
+      <div class="panel-body">
+        <div class="controls-row">
+          <div>
+            <label for="station-select">站点：</label>
+            <select id="station-select"></select>
+          </div>
+          <div>
+            <label for="ts-start">起始：</label>
+            <input type="date" id="ts-start" style="width: 100px">
+          </div>
+          <div>
+            <label for="ts-end">结束：</label>
+            <input type="date" id="ts-end" style="width: 100px">
+          </div>
+          <button class="btn" id="btn-load-ts">加载</button>
+        </div>
+        <div style="flex:1; min-height:0;">
+          <div id="timeseries-chart" class="chart-full"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- (B1) 残差分布 -->
+    <section class="panel" id="panel-residual">
+      <div class="panel-header">
+        <div class="panel-title" style="width: 300px">
+          残差分布（True - Pred）
+          <span class="tag" style="width: 60px">示例视角</span>
+        </div>
+        <div class="panel-subtitle" id="residual-caption">
+          可按站点或按年份查看残差直方图
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="controls-row">
+          <div>
+            <label for="resid-view-mode">查看方式：</label>
+            <select id="resid-view-mode">
+              <option value="station">按站点</option>
+              <option value="year">按年份</option>
+            </select>
+          </div>
+          <div id="resid-station-wrapper">
+            <label for="resid-station-select">站点：</label>
+            <select id="resid-station-select"></select>
+          </div>
+          <div id="resid-year-wrapper" style="display:none;">
+            <label for="resid-year-select">年份：</label>
+            <select id="resid-year-select"></select>
+          </div>
+          <button class="btn secondary" id="btn-load-residual">刷新图</button>
+        </div>
+        <div style="flex:1; min-height:0;">
+          <div id="residual-chart" class="chart-full"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- (B2) Mapbox 热力图 -->
+    <section class="panel" id="panel-heatmap">
+      <div class="panel-header">
+        <div class="panel-title">
+          乌鲁木齐 PM2.5 热力图
+          <span class="tag">Mapbox 模式</span>
+        </div>
+        <div class="panel-subtitle" id="heatmap-subtitle">
+          以预测浓度为权重的空间热力分布（与上方日期保持一致）
+        </div>
+      </div>
+      <div class="panel-body">
+        <div style="flex:1; min-height:0;">
+          <div id="heatmap-chart" class="chart-full"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- (B3) 大模型智能解读：按站点 + 日期 -->
+    <section class="panel" id="panel-ai">
+      <div class="panel-header">
+        <div class="panel-title" style="width: 300px">
+          站点污染智能解读
+          <span class="tag">AI Insight</span>
+        </div>
+        <div class="panel-subtitle">
+          选择任意站点与日期，自动生成该站点当天 PM2.5 污染情况解读
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="ai-header-row">
+          <div>
+            <label for="ai-station-select" class="ai-label">站点：</label>
+            <select id="ai-station-select"></select>
+          </div>
+          <div>
+            <label for="ai-date" class="ai-label">日期：</label>
+            <input type="date" id="ai-date">
+          </div>
+          <button class="btn" id="btn-ai-refresh">生成/更新解读</button>
+        </div>
+        <div class="ai-label" id="ai-context-label">
+          当前解读站点：--，位置：--，日期：--
+        </div>
+        <div id="ai-insight-content" class="ai-box">
+          请选择站点与日期后，点击上方“生成/更新解读”按钮启动分析。
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div>模式：<span id="footer-mode">Test / 模型验证</span></div>
+  <div>后端 API：<code>http://127.0.0.1:8000</code></div>
+</footer>
+
+<script>
+  const API_BASE = "http://127.0.0.1:8000/api";
+  let currentMode = "test"; // "test" or "full"
+
+  let stationList = [];
+  let stationMetaMap = {};
+
+  const MAPBOX_TOKEN = "YOUR_MAPBOX_TOKEN_HERE";
+  if (MAPBOX_TOKEN && MAPBOX_TOKEN !== "YOUR_MAPBOX_TOKEN_HERE") {
+    Plotly.setPlotConfig({ mapboxAccessToken: MAPBOX_TOKEN });
+  }
+
+  async function fetchJSON(url, options) {
+    const res = await fetch(url, options);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  }
+
+  function formatStationLabel(meta) {
+    const base = meta.id || meta.station_id || "";
+    const district = meta.district || "";
+    const street = meta.street || "";
+    if (district || street) {
+      return `${base} | ${district}${district && street ? "·" : ""}${street}`;
+    }
+    return base;
+  }
+
+  async function loadSummary() {
+    const data = await fetchJSON(`${API_BASE}/summary?mode=${currentMode}`);
+    const tag = document.getElementById("summary-mode-tag");
+    const footerMode = document.getElementById("footer-mode");
+    tag.textContent = currentMode === "test" ? "Test" : "Full";
+    footerMode.textContent =
+      currentMode === "test" ? "Test / 模型验证" : "Full / 全量数据";
+
+    document.getElementById("summary-dates").textContent =
+      `日期范围：${data.date_min || "--"} 至 ${data.date_max || "--"}`;
+
+    if (!data.has_data) {
+      document.getElementById("m-overall-rmse").textContent = "--";
+      document.getElementById("m-high-rmse").textContent = "--";
+      document.getElementById("m-overall-r2").textContent = "--";
+      document.getElementById("m-n-samples").textContent = data.n_samples || 0;
+      Plotly.purge("summary-chart");
+      return;
+    }
+
+    const o = data.overall || {};
+    const h = data.high || {};
+    document.getElementById("m-overall-rmse").textContent =
+      o.rmse != null ? o.rmse.toFixed(3) : "--";
+    document.getElementById("m-high-rmse").textContent =
+      h.rmse != null ? h.rmse.toFixed(3) : "--";
+    document.getElementById("m-overall-r2").textContent =
+      o.r2 != null ? o.r2.toFixed(3) : "--";
+    document.getElementById("m-n-samples").textContent = data.n_samples;
+
+    const labels = ["Overall", "High (≥ " + (h.thr || 150) + " μg/m³)"];
+    const maeValues = [o.mae != null ? o.mae : null, h.mae != null ? h.mae : null];
+    const rmseValues = [o.rmse != null ? o.rmse : null, h.rmse != null ? h.rmse : null];
+
+    const trace1 = { x: labels, y: maeValues, type: "bar", name: "MAE" };
+    const trace2 = { x: labels, y: rmseValues, type: "bar", name: "RMSE" };
+
+    const layout = {
+      margin: { l: 40, r: 10, t: 10, b: 30 },
+      legend: { orientation: "h", x: 0.02, y: 1.15, font: { size: 10 } },
+      yaxis: { title: "误差 (μg/m³)", titlefont: { size: 10 } },
+    };
+
+    Plotly.newPlot("summary-chart", [trace1, trace2], layout, {
+      displaylogo: false,
+      responsive: true,
+    });
+  }
+
+  function fillStationSelect(selectElem, list) {
+    selectElem.innerHTML = "";
+    list.forEach(meta => {
+      const opt = document.createElement("option");
+      opt.value = meta.id;
+      opt.textContent = formatStationLabel(meta);
+      selectElem.appendChild(opt);
+    });
+  }
+
+  function fillYearSelect(selectElem, dateMin, dateMax) {
+    selectElem.innerHTML = "";
+    if (!dateMin || !dateMax) return;
+    const yMin = parseInt(dateMin.slice(0, 4), 10);
+    const yMax = parseInt(dateMax.slice(0, 4), 10);
+    for (let y = yMin; y <= yMax; y++) {
+      const opt = document.createElement("option");
+      opt.value = String(y);
+      opt.textContent = String(y);
+      selectElem.appendChild(opt);
+    }
+  }
+
+  async function initStationsAndDates() {
+    const statRes = await fetchJSON(`${API_BASE}/stations?mode=${currentMode}`);
+    stationList = statRes.stations || [];
+    stationMetaMap = {};
+    stationList.forEach(meta => { stationMetaMap[meta.id] = meta; });
+
+    fillStationSelect(document.getElementById("station-select"), stationList);
+    fillStationSelect(document.getElementById("resid-station-select"), stationList);
+    fillStationSelect(document.getElementById("ai-station-select"), stationList);
+
+    const dr = await fetchJSON(`${API_BASE}/date_range?mode=${currentMode}`);
+    const start = dr.date_min;
+    const end = dr.date_max;
+
+    const tsStart = document.getElementById("ts-start");
+    const tsEnd = document.getElementById("ts-end");
+    const spatialDate = document.getElementById("spatial-date");
+    const aiDate = document.getElementById("ai-date");
+    const residYearSelect = document.getElementById("resid-year-select");
+
+    if (start) {
+      tsStart.value = start;
+      spatialDate.value = start;
+      aiDate.value = start;
+      tsStart.min = start;
+      spatialDate.min = start;
+      aiDate.min = start;
+    }
+    if (end) {
+      tsEnd.value = end;
+      tsEnd.max = end;
+      tsStart.max = end;
+      spatialDate.max = end;
+      aiDate.max = end;
+    }
+    tsEnd.min = start;
+    fillYearSelect(residYearSelect, start, end);
+  }
+
+  async function loadTimeseries() {
+    const station = document.getElementById("station-select").value;
+    const start = document.getElementById("ts-start").value;
+    const end = document.getElementById("ts-end").value;
+    if (!station || !start || !end) return;
+
+    const url =
+      `${API_BASE}/timeseries?mode=${currentMode}` +
+      `&station_id=${encodeURIComponent(station)}` +
+      `&start=${start}&end=${end}`;
+    const data = await fetchJSON(url);
+
+    const traceTrue = { x: data.dates, y: data.true, mode: "lines+markers", name: "True", line: { width: 1.5 }, marker: { size: 4 } };
+    const tracePred = { x: data.dates, y: data.pred, mode: "lines+markers", name: "Pred", line: { dash: "dot", width: 1.4 }, marker: { size: 4 } };
+
+    const layout = {
+      margin: { l: 50, r: 10, t: 10, b: 40 },
+      legend: { orientation: "h", x: 0, y: 1.2, font: { size: 10 } },
+      xaxis: { title: "日期", tickangle: -30, tickfont: { size: 9 } },
+      yaxis: { title: "PM2.5 (μg/m³)", titlefont: { size: 10 } },
+    };
+
+    Plotly.newPlot("timeseries-chart", [traceTrue, tracePred], layout, { displaylogo: false, responsive: true });
+  }
+
+  async function loadResiduals() {
+    const viewMode = document.getElementById("resid-view-mode").value;
+    let url = `${API_BASE}/residuals?mode=${currentMode}&view=${viewMode}`;
+    let caption = "";
+    if (viewMode === "station") {
+      const st = document.getElementById("resid-station-select").value;
+      if (!st) return;
+      url += `&station_id=${encodeURIComponent(st)}`;
+      caption = `按站点 ${st} 统计的残差直方图（${currentMode} 模式）`;
+    } else {
+      const year = document.getElementById("resid-year-select").value;
+      if (!year) return;
+      url += `&year=${encodeURIComponent(year)}`;
+      caption = `按年份 ${year} 聚合所有站点的残差直方图（${currentMode} 模式）`;
+    }
+
+    const data = await fetchJSON(url);
+    const residuals = data.residuals || [];
+
+    const trace = { x: residuals, type: "histogram", nbinsx: 40 };
+    const layout = {
+      margin: { l: 40, r: 10, t: 10, b: 30 },
+      xaxis: { title: "残差 True - Pred (μg/m³)", titlefont: { size: 10 } },
+      yaxis: { title: "频数", titlefont: { size: 10 } },
+    };
+    Plotly.newPlot("residual-chart", [trace], layout, { displaylogo: false, responsive: true });
+    document.getElementById("residual-caption").textContent = caption;
+  }
+
+  async function loadSpatialOSM() {
+    const date = document.getElementById("spatial-date").value;
+    if (!date) return;
+
+    const url = `${API_BASE}/spatial?mode=${currentMode}&date=${date}`;
+    const data = await fetchJSON(url);
+    const pts = data.points || [];
+
+    if (pts.length === 0) { Plotly.purge("spatial-osm-chart"); return; }
+
+    const lats = pts.map((p) => p.lat);
+    const lons = pts.map((p) => p.lon);
+    const vals = pts.map((p) => p.pred);
+    const texts = pts.map((p) => {
+      const district = p.district || "";
+      const street = p.street || "";
+      const loc = (district || street) ? `${district}${district && street ? "·" : ""}${street}` : "未知位置";
+      const pred = p.pred != null ? p.pred.toFixed(1) : "NA";
+      const tru = p.true != null ? p.true.toFixed(1) : "NA";
+      const lat = p.lat != null ? p.lat.toFixed(3) : "NA";
+      const lon = p.lon != null ? p.lon.toFixed(3) : "NA";
+      return `站点: ${p.station}<br>位置: ${loc}<br>Pred: ${pred} μg/m³<br>True: ${tru} μg/m³<br>纬度: ${lat}°<br>经度: ${lon}°`;
+    });
+
+    const trace = {
+      type: "scattermapbox",
+      lat: lats,
+      lon: lons,
+      mode: "markers",
+      marker: {
+        size: 10,
+        color: vals,
+        colorscale: "Portland",
+        cmin: 0,
+        cmax: 300,
+        colorbar: { title: "PM2.5 (μg/m³)", titleside: "right" },
+        opacity: 0.9,
+      },
+      text: texts,
+      hovertemplate: "%{text}<extra></extra>",
+    };
+
+    const layout = {
+      margin: { l: 0, r: 0, t: 0, b: 0 },
+      mapbox: {
+        style: "open-street-map",
+        center: { lat: 43.82, lon: 87.6 },
+        zoom: 8.7,
+      },
+      showlegend: false,
+    };
+
+    Plotly.newPlot("spatial-osm-chart", [trace], layout, { displaylogo: false, responsive: true });
+  }
+
+  // ========================
+  // ✅ 6) 下层：Mapbox 热力图（插值网格着色）
+  // - 后端返回 IDW 插值后的高密网格点
+  // - 前端按网格点着色，缩放时保持“整片区域都有色”
+  // - 固定色标范围 0~300 便于跨日期对比
+  // ========================
+
+  function _pm25Colorscale() {
+    return [
+      [0.00, "#2b6cb0"],
+      [0.12, "#3182ce"],
+      [0.25, "#63b3ed"],
+      [0.38, "#68d391"],
+      [0.55, "#f6e05e"],
+      [0.72, "#f6ad55"],
+      [0.88, "#f56565"],
+      [1.00, "#c53030"],
+    ];
+  }
+
+  function _renderHeatmap(data) {
+    const pts = data.points || [];
+    if (pts.length === 0) {
+      Plotly.purge("heatmap-chart");
+      return;
+    }
+
+    const lats = pts.map(p => p.lat);
+    const lons = pts.map(p => p.lon);
+    const vals = pts.map(p => p.pred);
+
+    const cmin = (data.zmin != null) ? data.zmin : 0;
+    const cmax = (data.zmax != null) ? data.zmax : 300;
+
+    const trace = {
+      type: "scattermapbox",
+      lat: lats,
+      lon: lons,
+      mode: "markers",
+      marker: {
+        size: 3,
+        color: vals,
+        colorscale: _pm25Colorscale(),
+        cmin,
+        cmax,
+        opacity: 0.95,
+        colorbar: {
+          title: "PM2.5 (μg/m³)",
+          titleside: "right",
+          tickmode: "array",
+          tickvals: [0, 50, 100, 150, 200, 250, 300],
+        },
+      },
+      hovertemplate:
+        "Pred: %{marker.color:.1f} μg/m³<br>" +
+        "纬度:%{lat:.3f}<br>经度:%{lon:.3f}<extra></extra>",
+    };
+
+    const boundaryGeo = data.boundary_geojson || null;
+
+    const layout = {
+      margin: { l: 0, r: 0, t: 0, b: 0 },
+      mapbox: {
+        style: "mapbox://styles/mapbox/light-v11",
+        center: data.center || { lat: 43.82, lon: 87.6 },
+        zoom: data.zoom != null ? data.zoom : 9.2,
+        layers: boundaryGeo ? [
+          {
+            sourcetype: "geojson",
+            source: boundaryGeo,
+            type: "line",
+            color: "rgba(17,24,39,0.65)",
+            line: { width: 2 }
+          }
+        ] : []
+      },
+      showlegend: false,
+    };
+
+    Plotly.newPlot("heatmap-chart", [trace], layout, {
+      displaylogo: false,
+      responsive: true,
+    });
+  }
+
+  async function loadHeatmap() {
+    const date = document.getElementById("spatial-date").value;
+    if (!date) return;
+
+    const url = `${API_BASE}/heatmap_grid?mode=${currentMode}&date=${date}`;
+    const data = await fetchJSON(url);
+    const subtitle = document.getElementById("heatmap-subtitle");
+    if (subtitle) {
+      subtitle.textContent = data.error || "以预测浓度为权重的空间热力分布（与上方日期保持一致）";
+    }
+
+    _renderHeatmap(data);
+  }
+
+  function updateAIContextLabel() {
+    const stationId = document.getElementById("ai-station-select").value || "--";
+    const meta = stationMetaMap[stationId] || {};
+    const district = meta.district || "";
+    const street = meta.street || "";
+    const loc = (district || street) ? `${district}${district && street ? "·" : ""}${street}` : "未知位置";
+    document.getElementById("ai-context-label").textContent = `当前解读站点：${stationId}，位置：${loc || "未知"}`;
+  }
+
+  async function generateAIInsight() {
+    const station = document.getElementById("ai-station-select").value;
+    const date = document.getElementById("ai-date").value;
+    const aiBox = document.getElementById("ai-insight-content");
+    const btn = document.getElementById("btn-ai-refresh");
+
+    if (!station || !date) {
+      aiBox.textContent = "请先在本面板选择站点和日期。";
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = "生成中...";
+    aiBox.textContent = "正在向大模型请求分析当日该站点的污染情况，请稍候...";
+
+    const payload = { mode: currentMode, station_id: station, start: date, end: date };
+
+    try {
+      const res = await fetch(`${API_BASE}/ai_insight`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        aiBox.textContent = `请求失败：HTTP ${res.status}`;
+      } else if (res.body && res.body.getReader) {
+        aiBox.textContent = "";
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          aiBox.textContent += decoder.decode(value, { stream: true });
+        }
+      } else {
+        const data = await res.json();
+        aiBox.textContent = data.text || data.insight || JSON.stringify(data);
+      }
+    } catch (err) {
+      console.error(err);
+      aiBox.textContent = `请求失败：${err}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "生成/更新解读";
+      updateAIContextLabel();
+    }
+  }
+
+  async function refreshAll() {
+    await loadSummary();
+    await initStationsAndDates();
+    await loadTimeseries();
+    await loadResiduals();
+    await loadSpatialOSM();
+    await loadHeatmap();
+    updateAIContextLabel();
+  }
+
+  document.getElementById("btn-load-ts").addEventListener("click", loadTimeseries);
+  document.getElementById("btn-load-osm").addEventListener("click", async () => {
+    await loadSpatialOSM();
+    await loadHeatmap();
+  });
+  document.getElementById("btn-load-residual").addEventListener("click", loadResiduals);
+  document.getElementById("btn-ai-refresh").addEventListener("click", generateAIInsight);
+
+  document.getElementById("resid-view-mode").addEventListener("change", () => {
+    const mode = document.getElementById("resid-view-mode").value;
+    document.getElementById("resid-station-wrapper").style.display = (mode === "station") ? "" : "none";
+    document.getElementById("resid-year-wrapper").style.display = (mode === "year") ? "" : "none";
+  });
+
+  document.getElementById("ai-station-select").addEventListener("change", updateAIContextLabel);
+  document.getElementById("ai-date").addEventListener("change", updateAIContextLabel);
+
+  document.getElementById("mode-test").addEventListener("click", async () => {
+    currentMode = "test";
+    document.getElementById("mode-test").classList.add("active");
+    document.getElementById("mode-full").classList.remove("active");
+    await refreshAll();
+  });
+
+  document.getElementById("mode-full").addEventListener("click", async () => {
+    currentMode = "full";
+    document.getElementById("mode-full").classList.add("active");
+    document.getElementById("mode-test").classList.remove("active");
+    await refreshAll();
+  });
+
+  window.addEventListener("load", () => { refreshAll().catch((err) => console.error(err)); });
+</script>
+</body>
+</html>
